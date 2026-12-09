@@ -25,7 +25,8 @@ def _jaw(positions:dict, keys:tuple[str,...], default:tuple[float,float]) -> tup
 
 def read_rtplan(source:str|Path|BinaryIO|BytesIO, *, include_control_points:bool=False,
                 include_transitions:bool=False, sector_width_deg:int=30,
-                machine_limits:MachineLimits|None=None, review_min_mu:float=0.5) -> list[dict]:
+                machine_limits:MachineLimits|None=None, review_min_mu:float=0.5,
+                require_all_mlcx:bool=False) -> list[dict]:
     """Read supported MLCX beams; skip non-MLCX; reject malformed structures."""
     import pydicom
     from pydicom.errors import InvalidDicomError
@@ -57,14 +58,16 @@ def read_rtplan(source:str|Path|BinaryIO|BytesIO, *, include_control_points:bool
     summaries=[]
     for beam in ds.BeamSequence:
         devices={str(d.RTBeamLimitingDeviceType):d for d in getattr(beam,"BeamLimitingDeviceSequence",[])}
-        if "MLCX" not in devices: continue
+        if "MLCX" not in devices:
+            if require_all_mlcx: raise ValueError("Unsupported beam in strict MLCX analysis")
+            continue
         boundaries=np.asarray(devices["MLCX"].LeafPositionBoundaries,dtype=float)
         n=len(boundaries)-1
         if n<1 or not np.all(np.isfinite(boundaries)) or not np.all(np.diff(boundaries)>0):
             raise ValueError("Invalid MLCX leaf boundaries")
         cps=getattr(beam,"ControlPointSequence",None)
         if not cps: raise ValueError("MLCX beam has no control points")
-        prior={}; aps=[]; cmw=[]; angles=[]; angle=None
+        prior={}; aps=[]; cmw=[]; angles=[]; angle=None; directions=[]; direction=None
         for cp in cps:
             prior=_positions(getattr(cp,"BeamLimitingDevicePositionSequence",[]),prior)
             if "MLCX" not in prior:
@@ -80,6 +83,8 @@ def read_rtplan(source:str|Path|BinaryIO|BytesIO, *, include_control_points:bool
             cmw.append(float(cp.CumulativeMetersetWeight))
             if hasattr(cp,"GantryAngle"): angle=float(cp.GantryAngle)
             angles.append(angle)
+            if hasattr(cp,"GantryRotationDirection"): direction=str(cp.GantryRotationDirection).strip().upper()
+            directions.append(direction)
         if hasattr(beam,"FinalCumulativeMetersetWeight") and not np.isclose(float(beam.FinalCumulativeMetersetWeight),cmw[-1],atol=1e-5):
             raise ValueError("Final cumulative meterset weight does not match last CP")
         num=int(beam.BeamNumber)
@@ -107,6 +112,8 @@ def read_rtplan(source:str|Path|BinaryIO|BytesIO, *, include_control_points:bool
             out["transition_summary"]=summary.summary
             group=classify_delivery(getattr(beam,"BeamType",""),angles)
             out["transition_summary"]["review_delivery_group"]=group
+            for i,row in enumerate(summary.transitions):
+                row["gantry_rotation_direction"]=directions[i]
             diagnostics=rank_transitions(summary.transitions,group,min_mu=review_min_mu)
             out["transition_data"]=[{**row,**review}
                                     for row,review in zip(summary.transitions,diagnostics)]
