@@ -9,6 +9,7 @@ import streamlit as st
 from rtpi.dicom import read_rtplan
 from rtpi.metrics import Aperture, calculate_beam, control_point_records
 from rtpi.transitions import analyze_transitions
+from rtpi.review import rank_transitions
 
 st.set_page_config(page_title="RT Plan Intelligence",page_icon="🔬",layout="wide")
 
@@ -27,7 +28,9 @@ def synthetic_demo():
     beam["control_point_data"]=control_point_records(aps,cmw,angles)
     trace=analyze_transitions(aps,cmw,angles,500.)
     beam["transition_summary"]=trace.summary
-    beam["transition_data"]=trace.transitions
+    beam["transition_summary"]["review_delivery_group"]="VMAT"
+    diagnostics=rank_transitions(trace.transitions,"VMAT")
+    beam["transition_data"]=[{**row,**diag} for row,diag in zip(trace.transitions,diagnostics)]
     beam["sector_data"]=trace.sectors
     return [{"plan_index":1,**beam}]
 
@@ -54,7 +57,7 @@ def aperture_figure(cp:dict):
     return fig
 
 st.title("RT Plan Intelligence")
-st.caption("v0.5.0 · Технические CP-переходы / VMAT-сектора · Исследовательское ПО")
+st.caption("v0.6.0 · Методико-зависимый обзор CP-переходов · Исследовательское ПО")
 st.warning("Не использовать для клинического допуска плана. Технические показатели не заменяют дозиметрические QA-измерения.")
 with st.expander("Конфиденциальность и ограничения"):
     st.markdown("""**Пациентские DICOM нельзя загружать в публичную демонстрационную версию.**
@@ -133,8 +136,22 @@ if results:
                  f"{trace.get('gantry_sweep_shortest_total_deg',0):.1f}°")
     if transitions:
         tdf=pd.DataFrame(transitions)
-        tdf=tdf.sort_values("max_leaf_mm_per_mu",ascending=False,na_position="last")
-        st.dataframe(tdf,hide_index=True,use_container_width=True)
+        group=trace.get("review_delivery_group","UNKNOWN")
+        st.caption(f"Группа доставки: {group}. Порядок просмотра внутри луча, "
+                   "не клинический риск и не сравнение между лучами.")
+        floor=st.number_input("Минимальный ΔMU для относительного ранга (исследовательский)",min_value=0.01,value=0.5,step=0.1)
+        diag=rank_transitions(transitions,group,min_mu=floor)
+        tdf=pd.DataFrame([{**row,**d} for row,d in zip(transitions,diag)])
+        st.caption("VMAT: шаг активного лепестка, мм/MU и мм/градус. "
+                   "Динамический IMRT: шаг и мм/MU. STATIC: только проверка "
+                   "движения при положительном ΔMU; перепозиционирование отдельно.")
+        classes=list(tdf["review_interval_class"].unique())
+        for cls in classes:
+            part=tdf[tdf["review_interval_class"]==cls].sort_values(
+                ["review_order","max_single_leaf_step_mm"],ascending=[True,False],na_position="last")
+            with st.expander(f"{cls} · {len(part)} переходов",expanded=True):
+                st.dataframe(part,hide_index=True,use_container_width=True)
+        tdf=tdf.sort_values(["review_interval_class","review_order"],na_position="last")
         st.download_button("CSV по переходам CP",
                            tdf.to_csv(index=False).encode("utf-8-sig"),
                            file_name="rtpi_cp_transitions.csv",mime="text/csv")

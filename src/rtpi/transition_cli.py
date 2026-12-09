@@ -11,7 +11,7 @@ from .transitions import MachineLimits
 
 def export_transition_tables(
     paths: list[Path], output_dir: Path, *, sector_width_deg: int = 30,
-    machine_limits: MachineLimits | None = None,
+    machine_limits: MachineLimits | None = None, review_min_mu:float=0.5,
 ) -> dict[str, int]:
     """No names, UIDs, original paths or patient metadata in resulting CSVs."""
     summaries, transitions, sectors = [], [], []
@@ -19,7 +19,7 @@ def export_transition_tables(
         try:
             beams = read_rtplan(
                 path, include_transitions=True, sector_width_deg=sector_width_deg,
-                machine_limits=machine_limits,
+                machine_limits=machine_limits, review_min_mu=review_min_mu,
             )
         except Exception as exc:
             # Avoid leaking exception messages that may contain source filenames.
@@ -58,6 +58,7 @@ def main() -> None:
     parser.add_argument("plans",nargs="+",type=Path,help="Local DICOM RTPLAN paths")
     parser.add_argument("--output-dir",type=Path,required=True)
     parser.add_argument("--sector-width-deg",type=int,default=30)
+    parser.add_argument("--review-min-mu",type=float,default=0.5,help="Exploratory ranking floor, not a machine tolerance")
     parser.add_argument("--max-leaf-speed-mm-s",type=float,default=None)
     parser.add_argument("--max-gantry-speed-deg-s",type=float,default=None)
     parser.add_argument("--max-dose-rate-mu-min",type=float,default=None)
@@ -73,7 +74,7 @@ def main() -> None:
         )
     counts=export_transition_tables(
         args.plans,args.output_dir,sector_width_deg=args.sector_width_deg,
-        machine_limits=limits,
+        machine_limits=limits, review_min_mu=args.review_min_mu,
     )
     print(
         f"Analyzed {counts['beams']} beams, {counts['transitions']} CP intervals, "

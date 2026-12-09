@@ -6,6 +6,7 @@ from typing import BinaryIO
 import numpy as np
 from .metrics import Aperture, calculate_beam, control_point_records
 from .transitions import MachineLimits, analyze_transitions
+from .review import classify_delivery, rank_transitions
 
 def _positions(sequence,previous:dict) -> dict:
     result=previous.copy()
@@ -24,7 +25,7 @@ def _jaw(positions:dict, keys:tuple[str,...], default:tuple[float,float]) -> tup
 
 def read_rtplan(source:str|Path|BinaryIO|BytesIO, *, include_control_points:bool=False,
                 include_transitions:bool=False, sector_width_deg:int=30,
-                machine_limits:MachineLimits|None=None) -> list[dict]:
+                machine_limits:MachineLimits|None=None, review_min_mu:float=0.5) -> list[dict]:
     """Read supported MLCX beams; skip non-MLCX; reject malformed structures."""
     import pydicom
     from pydicom.errors import InvalidDicomError
@@ -104,7 +105,11 @@ def read_rtplan(source:str|Path|BinaryIO|BytesIO, *, include_control_points:bool
                           if hasattr(beam,"FinalCumulativeMetersetWeight") else None,
                 sector_width_deg=sector_width_deg,limits=machine_limits)
             out["transition_summary"]=summary.summary
-            out["transition_data"]=summary.transitions
+            group=classify_delivery(getattr(beam,"BeamType",""),angles)
+            out["transition_summary"]["review_delivery_group"]=group
+            diagnostics=rank_transitions(summary.transitions,group,min_mu=review_min_mu)
+            out["transition_data"]=[{**row,**review}
+                                    for row,review in zip(summary.transitions,diagnostics)]
             out["sector_data"]=summary.sectors
         if include_control_points: out["control_point_data"]=control_point_records(aps,cmw,angles)
         summaries.append(out)

@@ -96,3 +96,12 @@ def test_read_optional_transition_metadata_does_not_leak_identifiers():
     assert "transition_data" not in baseline
     static=read_rtplan(synthetic_plan(arc=False),include_transitions=True)[0]
     assert static["sector_data"]==[]
+
+
+def test_technique_review_does_not_guess_missing_beam_type():
+    beam=read_rtplan(synthetic_plan(),include_transitions=True)[0]
+    assert beam["transition_summary"]["review_delivery_group"]=="UNKNOWN"
+    assert beam["transition_data"][0]["review_order"] is None
+    arc=read_rtplan(synthetic_plan(arc=True),include_transitions=True)[0]
+    assert arc["transition_summary"]["review_delivery_group"]=="VMAT"
+    assert arc["transition_data"][0]["review_reason"]=="fewer_than_three_eligible_intervals"
