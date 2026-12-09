@@ -29,6 +29,7 @@ def test_repeated_angle_ambiguous_orders():
     assert r['summary']['feasible_beam_orders']==2
     assert r['summary']['unique_block_signal_fraction']==0.
     assert r['summary']['unique_cp_signal_fraction']==0.
+    assert r['intervals'][0]['ordered_candidate_ids']=='1:0-1;2:0-1'
 
 
 def test_conflicting_order_no_forced_assignment():

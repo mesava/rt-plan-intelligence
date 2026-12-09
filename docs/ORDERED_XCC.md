@@ -18,3 +18,5 @@ Local invocation:
 Files: ordered_summary.csv, ordered_candidates.csv, ordered_planned_intervals.csv. No raw channels, names or UIDs are exported. Pairing is supplied by the user, not independently established. Export remains sensitive research data. The public website remains synthetic-only.
 
 Synthetic tests include ambiguous beam order, direction changes, wrap, partial/no match, and comparison of the forward/backward candidate set with exhaustive enumeration. No clinical or device validation is claimed.
+
+`ordered_candidate_ids` contains all compatible beam:CP-from–CP-to IDs separated by semicolons. Empty means no ordered candidate, not a measured zero signal. These are feasible candidates, not an inferred actual trajectory.
