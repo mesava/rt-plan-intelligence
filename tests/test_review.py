@@ -65,3 +65,13 @@ def test_technique_and_input_validation():
         rank_transitions([row(1,1)],"VMAT",min_mu=0)
     with pytest.raises(ValueError):
         rank_transitions([row(-1,1)],"VMAT")
+
+
+def test_angular_option_changes_only_relative_rank():
+    rows=[row(2,1,.1),row(2,2,2),row(2,3,4)]
+    with_angle=rank_transitions(rows,"VMAT")
+    without=rank_transitions(rows,"VMAT",use_angular=False)
+    assert all(r["review_use_angular"] for r in with_angle)
+    assert all(not r["review_use_angular"] for r in without)
+    assert all(r["review_angle_percentile"] is None for r in without)
+    assert [r["review_active_mm_per_degree"] for r in with_angle]==[r["review_active_mm_per_degree"] for r in without]

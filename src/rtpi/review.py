@@ -71,6 +71,7 @@ def rank_transitions(rows, delivery_group, *, min_mu=0.5, use_angular=True):
              "review_interval_class":"unknown",
              "review_reason":"",
              "review_min_mu":float(min_mu),
+             "review_use_angular":bool(use_angular),
              "review_active_mm_per_mu":None,
              "review_active_mm_per_degree":None,
              "review_step_percentile":None,

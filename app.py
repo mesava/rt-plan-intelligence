@@ -140,7 +140,9 @@ if results:
         st.caption(f"Группа доставки: {group}. Порядок просмотра внутри луча, "
                    "не клинический риск и не сравнение между лучами.")
         floor=st.number_input("Минимальный ΔMU для относительного ранга (исследовательский)",min_value=0.01,value=0.5,step=0.1)
-        diag=rank_transitions(transitions,group,min_mu=floor)
+        use_angle=st.checkbox("Включать угловой показатель VMAT в относительный ранг",
+                              value=True,disabled=group!="VMAT")
+        diag=rank_transitions(transitions,group,min_mu=floor,use_angular=use_angle)
         tdf=pd.DataFrame([{**row,**d} for row,d in zip(transitions,diag)])
         st.caption("VMAT: шаг активного лепестка, мм/MU и мм/градус. "
                    "Динамический IMRT: шаг и мм/MU. STATIC: только проверка "
